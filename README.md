@@ -3,8 +3,8 @@
 Web analytics was built to count browsers. AI assistants mostly are not browsers, and a growing share of
 "browsers" are not people. So the usual dashboard gets both halves wrong: it misses the assistants and counts the bots.
 
-This page shows what we count instead, what the numbers looked like on one real site, and a script that
-produces the same report from an ordinary access log.
+This page shows what we count instead, and a script that produces the same report from an ordinary access log.
+It is in use on [TatSeek](https://tatseek.com/), a tattoo catalogue, and the numbers below come from there.
 
 **In a hurry?** Run [the script](#try-it-on-your-own-log) on yesterday's log. It takes a minute.
 
