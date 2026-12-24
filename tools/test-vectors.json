@@ -1,0 +1,300 @@
+{
+ "about": "Port the classifier to any language and run these. expect = null means: do not count.",
+ "roles": [
+  "answer",
+  "people",
+  "search",
+  "train"
+ ],
+ "cases": [
+  {
+   "name": "live fetch for a person asking ChatGPT",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": {
+    "system": "ChatGPT",
+    "role": "answer"
+   }
+  },
+  {
+   "name": "ChatGPT search index",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "OAI-SearchBot/1.3"
+   },
+   "expect": {
+    "system": "ChatGPT",
+    "role": "search"
+   }
+  },
+  {
+   "name": "OpenAI training crawler",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "GPTBot/1.4"
+   },
+   "expect": {
+    "system": "ChatGPT",
+    "role": "train"
+   }
+  },
+  {
+   "name": "live fetch for a person asking Claude",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "Claude-User/1.0"
+   },
+   "expect": {
+    "system": "Claude",
+    "role": "answer"
+   }
+  },
+  {
+   "name": "Claude search index",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "Claude-SearchBot/1.0"
+   },
+   "expect": {
+    "system": "Claude",
+    "role": "search"
+   }
+  },
+  {
+   "name": "Anthropic training crawler",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "ClaudeBot/1.0"
+   },
+   "expect": {
+    "system": "Claude",
+    "role": "train"
+   }
+  },
+  {
+   "name": "user agent case does not matter",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "perplexitybot/1.0"
+   },
+   "expect": {
+    "system": "Perplexity",
+    "role": "search"
+   }
+  },
+  {
+   "name": "person from ChatGPT, referrer",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://chatgpt.com/",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+   },
+   "expect": {
+    "system": "ChatGPT",
+    "role": "people"
+   }
+  },
+  {
+   "name": "person from ChatGPT, utm_source only",
+   "request": {
+    "method": "GET",
+    "url": "/a/?utm_source=chatgpt.com",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+   },
+   "expect": {
+    "system": "ChatGPT",
+    "role": "people"
+   }
+  },
+  {
+   "name": "person from a subdomain",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://www.perplexity.ai/search",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+   },
+   "expect": {
+    "system": "Perplexity",
+    "role": "people"
+   }
+  },
+  {
+   "name": "ordinary visitor is not an AI event",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+   },
+   "expect": null
+  },
+  {
+   "name": "person from Google search is not an AI event",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://www.google.com/",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+   },
+   "expect": null
+  },
+  {
+   "name": "host is matched whole: thankyou.com is not you.com",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://thankyou.com/",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+   },
+   "expect": null
+  },
+  {
+   "name": "host is matched whole: notchatgpt.com",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://notchatgpt.com/",
+    "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1"
+   },
+   "expect": null
+  },
+  {
+   "name": "a script with an AI referrer is not a person",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://chatgpt.com/",
+    "user_agent": "python-requests/2.32"
+   },
+   "expect": null
+  },
+  {
+   "name": "no user agent is not a person",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://chatgpt.com/",
+    "user_agent": ""
+   },
+   "expect": null
+  },
+  {
+   "name": "an agent with an AI referrer keeps its own role",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "https://chatgpt.com/",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": {
+    "system": "ChatGPT",
+    "role": "answer"
+   }
+  },
+  {
+   "name": "not found is not a read",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 404,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": null
+  },
+  {
+   "name": "server error is not a read",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 500,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": null
+  },
+  {
+   "name": "a redirect is not a read",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 301,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": null
+  },
+  {
+   "name": "304 is a read",
+   "request": {
+    "method": "GET",
+    "url": "/a/",
+    "status": 304,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": {
+    "system": "ChatGPT",
+    "role": "answer"
+   }
+  },
+  {
+   "name": "an image is not a page",
+   "request": {
+    "method": "GET",
+    "url": "/x.jpg?v=1",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": null
+  },
+  {
+   "name": "POST is not a page view",
+   "request": {
+    "method": "POST",
+    "url": "/a/",
+    "status": 200,
+    "referrer": "",
+    "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+   },
+   "expect": null
+  }
+ ]
+}
