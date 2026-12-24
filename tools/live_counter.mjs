@@ -1,14 +1,16 @@
 // Live counter: AI agents (server side) + people sent by AI answers (page beacon). Node 18+, no dependencies.
-// A reference to read and port. One process, one JSON file; with several processes use a database increment instead.
+// A reference to read and port. Numbers are kept in memory and added to one JSON file every few seconds, under a lock,
+// so several processes on one machine can share the file. Several machines need a database: UPDATE ... SET n = n + 1.
 //
 //   const counter = createCounter({ file: './ai-counts.json' });
 //   counter.page({ method, url, status, userAgent, ip });     // after each response your server builds
 //   counter.beacon({ query, userAgent, ip });                 // GET /count, sent by the page; reply 204
-//   counter.report(30);                                       // last 30 full days, ending yesterday (UTC)
+//   counter.report(30);                                       // last 30 full days, ending yesterday
+//   counter.flush();                                          // call on shutdown, or lose the last few seconds
 //
 // MIT licence.
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, writeFileSync } from 'node:fs';
 
 export const AGENTS = [ // first match wins
   ['ChatGPT-User', 'ChatGPT', 'answer'], ['OAI-SearchBot', 'ChatGPT', 'search'], ['GPTBot', 'ChatGPT', 'train'],
@@ -53,34 +55,70 @@ export function isPageRead({ method, url, status }) {
 /** Paths arrive from outside: keep harmless characters, cap the length. */
 export const cleanPath = (p) => ('/' + String(p || '').split(/[?#]/)[0].replace(/[^A-Za-z0-9/_.%-]/g, '').replace(/^\/+/, '')).slice(0, 200);
 
-export function createCounter({ file, now = () => Date.now(), keepDays = 400, maxPages = 300 }) {
-  const data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { days: {}, answerPages: {}, landingPages: {} };
+const empty = () => ({ days: {}, answerPages: {}, landingPages: {} });
+
+export function createCounter({
+  file, now = () => Date.now(), timeZone = 'UTC', keepDays = 400, maxPages = 300, maxRecent = 50_000, flushMs = 5_000,
+}) {
   const salt = randomBytes(16); // lives in memory only, so the hashes below mean nothing after a restart
-  const recent = new Map();
-  const day = (t) => new Date(t).toISOString().slice(0, 10);
+  const recent = new Map(); // hash -> time, oldest first
+  const calendar = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  const day = (t) => calendar.format(t); // YYYY-MM-DD
+  const daysAgo = (n) => new Date(Date.parse(day(now())) - n * 86_400_000).toISOString().slice(0, 10);
+  const lock = file + '.lock';
+  let pending = empty(), dirty = false;
+
+  const load = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : empty());
+  const bump = (o, key, n = 1) => { o[key] = (o[key] || 0) + n; };
+  const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+
+  function merge(into, from) {
+    for (const [d, counts] of Object.entries(from.days)) for (const [k, n] of Object.entries(counts)) bump((into.days[d] ??= {}), k, n);
+    for (const field of ['answerPages', 'landingPages']) for (const [p, n] of Object.entries(from[field])) bump(into[field], p, n);
+    return into;
+  }
+
+  /** mkdir either succeeds or fails, for all processes at once. That makes it a lock. */
+  function takeLock() {
+    try { mkdirSync(lock); return true; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    try { if (Date.now() - statSync(lock).mtimeMs > 30_000) rmdirSync(lock); } catch { /* another process removed it */ }
+    return false; // a lock left by a crash is gone by the next attempt
+  }
+
+  /** Add what is in memory to the file. If another process is writing, keep it and try again next time. */
+  function flush() {
+    if (!dirty) return true;
+    if (!takeLock()) return false;
+    try {
+      const data = merge(load(), pending);
+      for (const old of Object.keys(data.days).sort().slice(0, -keepDays)) delete data.days[old];
+      for (const field of ['answerPages', 'landingPages']) {
+        if (Object.keys(data[field]).length > maxPages * 2) data[field] = Object.fromEntries(top(data[field], maxPages));
+      }
+      writeFileSync(file + '.tmp', JSON.stringify(data)); // write aside, then swap: a crash never leaves half a file
+      renameSync(file + '.tmp', file);
+      pending = empty(); dirty = false;
+      return true;
+    } finally { rmdirSync(lock); }
+  }
+  if (flushMs) setInterval(() => { try { flush(); } catch (e) { console.error('ai counter:', e.message); } }, flushMs).unref();
 
   function add({ system, role }, path, ip, userAgent) {
     const t = now();
     const key = createHash('sha256').update(salt).update([ip, userAgent, path, role].join('|')).digest('base64');
-    for (const [k, seen] of recent) { if (t - seen >= 300_000) recent.delete(k); else break; }
+    for (const [k, seen] of recent) { if (t - seen >= 300_000 || recent.size >= maxRecent) recent.delete(k); else break; }
     if (recent.has(key)) return false; // same visitor, same page, within 5 minutes
     recent.set(key, t);
 
-    const today = (data.days[day(t)] ??= {});
-    today[`${system}|${role}`] = (today[`${system}|${role}`] || 0) + 1;
-    for (const old of Object.keys(data.days).sort().slice(0, -keepDays)) delete data.days[old];
+    bump((pending.days[day(t)] ??= {}), `${system}|${role}`);
     const field = { answer: 'answerPages', people: 'landingPages' }[role];
-    if (field) {
-      data[field][path] = (data[field][path] || 0) + 1;
-      const rows = Object.entries(data[field]);
-      if (rows.length > maxPages * 2) data[field] = Object.fromEntries(rows.sort((a, b) => b[1] - a[1]).slice(0, maxPages));
-    }
-    writeFileSync(file + '.tmp', JSON.stringify(data)); // write aside, then swap: a crash never leaves half a file
-    renameSync(file + '.tmp', file);
+    if (field && (path in pending[field] || Object.keys(pending[field]).length < maxPages * 2)) bump(pending[field], path);
+    dirty = true;
     return true;
   }
 
   return {
+    flush,
     page({ method, url, status, userAgent, ip }) {
       const agent = classifyAgent(userAgent);
       return agent && isPageRead({ method, url, status }) ? add(agent, cleanPath(url), ip, userAgent) : false;
@@ -91,7 +129,7 @@ export function createCounter({ file, now = () => Date.now(), keepDays = 400, ma
       return person ? add(person, cleanPath(q.get('p')), ip, userAgent) : false;
     },
     report(days = 30) {
-      const to = day(now() - 86_400_000), from = day(now() - days * 86_400_000), systems = {};
+      const data = merge(load(), pending), from = daysAgo(days), to = daysAgo(1), systems = {};
       for (const [d, counts] of Object.entries(data.days)) {
         if (d < from || d > to) continue;
         for (const [key, n] of Object.entries(counts)) {
@@ -100,8 +138,7 @@ export function createCounter({ file, now = () => Date.now(), keepDays = 400, ma
         }
       }
       for (const s of Object.values(systems)) s.stage = s.people ? 4 : s.answer ? 3 : s.search ? 2 : 1;
-      const top = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 15);
-      return { from, to, systems, answerPages: top(data.answerPages), landingPages: top(data.landingPages) };
+      return { from, to, timeZone, systems, answerPages: top(data.answerPages, 15), landingPages: top(data.landingPages, 15) };
     },
   };
 }

@@ -25,6 +25,11 @@ The site owner can answer, per AI system and for the last 7 and 30 full days:
 
 Read a file before you run it. All are MIT-licensed.
 
+## Before you start: access
+
+This link gives you a method, not access. You need the site's code, its log, its CDN panel or a connected tool.
+Without them, prepare the change and the steps for the owner, and say clearly that nothing has been installed.
+
 ## Step 1. Find out, then choose
 
 Look these up in the project first. Ask the owner only what you can't find.
@@ -34,12 +39,22 @@ Look these up in the project first. Ask the owner only what you can't find.
 - Is there a CDN in front? Then the log may hold the CDN's IP, and cached pages never reach the server.
 - Where may small counters be stored?
 
-| Situation | Do |
-|---|---|
-| An access log is readable | **Path A** first. It changes nothing on the site and gives an answer today |
-| The owner wants a page that updates itself | **Path B**, after A if possible |
-| Static host, no log, no server code | Path B needs one small function for `/count`. Agent reads must come from the CDN's or host's own bot report |
-| Pages are fully cached at the CDN | People: Path B works. Agents: use the CDN's report, because the server doesn't see those reads |
+The kind of business doesn't matter: a shop, a blog and a catalogue are measured the same way. What you can reach does.
+
+| What you can reach | People sent | Agent reads | How |
+|---|---|---|---|
+| **Server with its access log** | Yes, except pages served from a cache | Yes, except pages served from a cache | Path A today, Path B for a live page |
+| **Application code** (WordPress and WooCommerce, OpenCart, Magento, Laravel, Django, Rails, Node) | Yes | Yes, except pages served from a cache | Path B |
+| **CDN or edge functions only** (a Worker in front of a static site) | Yes, with a small store for the numbers | Yes, cached pages too, if the function runs before the cache | Path B inside the function |
+| **Theme or custom-code box only** (Shopify and most site builders) | Yes, if the page may call a small `/count` endpoint you host elsewhere | **No.** Only from the platform's or CDN's own bot report, if there is one | Beacon only |
+| **Analytics account only** | Roughly: its AI channel or referrers | **No** | Read that report, build nothing |
+
+Then:
+
+- **Say what is missing.** If a column is "No", the owner gets a partial report. Call it partial, in the report itself. Show "not measured", never 0.
+- Do Path A first whenever a log is readable. It changes nothing on the site and answers today.
+- Cache in front of the site? Path B's beacon still counts people. For agents, add the CDN's own bot report beside your numbers.
+- Platforms change what they allow. Check the current documentation before promising anything on a hosted platform.
 
 ## Path A. Report from the log
 
@@ -57,7 +72,7 @@ Then tell the owner: the stage of each system, the top pages in both lists, how 
 
 ## Path B. Live counter
 
-Data, per day (UTC or the site's time zone, but always the same one):
+Data, per day. Pick one time zone and name it in the report; `live_counter.mjs` takes `timeZone`, UTC by default. The log script uses the log's own zone, so don't compare the two day by day:
 
 ```
 day -> "system|role" -> number          role: answer | people | search | train
@@ -70,7 +85,9 @@ landingPages: path -> number
 3. **People, from the page.** Add the beacon below before `</body>`. Serve `GET /count` with status 204 and `Cache-Control: no-store`.
    Exclude that path from every cache.
 4. **Repeats.** The same visitor, page and role within 5 minutes is one event. Keep only a salted hash, for 5 minutes, never the IP.
-5. **Storage.** Use an atomic increment when several processes write. Keep about 400 days and cap the page lists.
+5. **Storage.** Several processes must not overwrite each other. `live_counter.mjs` collects in memory and adds to its file under a lock, which is
+   enough for one machine. PHP, serverless and several machines: use a database increment (`n = n + 1`), never read, add and write back.
+   Keep about 400 days, cap the page lists, and cap the memory for repeats.
 6. **Report.** Last 7 and 30 *full* days, ending yesterday; today separately. Stage = the highest role seen:
    `people` 4, `answer` 3, `search` 2, `train` 1.
 
@@ -90,7 +107,8 @@ landingPages: path -> number
 
 By stack: **WordPress** — a must-use plugin, server part on the `wp` hook, beacon in `wp_footer`, a REST route for the count, daily numbers in one
 non-autoloaded option (a small table on a busy site). **Node** — call `counter.page()` when the response finishes. **Django, Rails, Laravel** — a middleware
-plus one route. If the site has a Content-Security-Policy, the inline script and the image request must be allowed by it.
+plus one route. If the site has a Content-Security-Policy, give the script the
+page's nonce or move it to a file, and allow the `/count` host in `img-src`. Then look in the browser console: a blocked beacon fails silently.
 
 ## Rules that are easy to get wrong
 
@@ -101,6 +119,7 @@ plus one route. If the site has a Content-Security-Policy, the inline script and
 | Read `utm_source` as well as the referrer | Some apps strip the referrer |
 | Count a bot with an AI referrer as a bot | Referrers are easy to forge |
 | Treat `p`, `ref` and `utm` as hostile input: clean, cap, escape on output | Anyone can call `/count` |
+| Rate-limit `/count`, and expect junk in it | A script can invent visits and paths |
 | Trust a forwarded-IP header only from your own proxy | Otherwise visitors choose their IP |
 | Never let counting break the page: catch errors, no waiting | It is only statistics |
 | Label the number "visits" unless you really count people | One person can make several |
@@ -119,9 +138,10 @@ plus one route. If the site has a Content-Security-Policy, the inline script and
 - [ ] opening a page with `?utm_source=chatgpt.com` in a normal browser adds one `people`;
 - [ ] a 404, an image and a `curl` request add nothing;
 - [ ] the page still works when `/count` fails;
+- [ ] two requests at the same moment both count;
 - [ ] no IP address or full referrer is stored;
 - [ ] test events are removed from the real counts;
-- [ ] you told the owner what was changed, how to undo it, and the limits below.
+- [ ] you told the owner what is measured and what is not on their platform, what was changed, how to undo it, and the limits below.
 
 Check user agents and IP lists against the vendors' current documentation before you finish: names change, and this file may be older than they are.
 [OpenAI](https://developers.openai.com/api/docs/bots) · [Perplexity](https://docs.perplexity.ai/guides/bots) ·

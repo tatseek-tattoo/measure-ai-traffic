@@ -164,6 +164,10 @@ A few hundred bytes per day; no request log needed.
 
 On the server, compare `ref` and `utm` with a list of assistant domains, add one to a daily number, return an empty image.
 Ours sets no cookie and stores no IP address, only daily totals and a short-lived hash to ignore repeats.
+**What you can measure depends on what you can reach.** With a log or the site's code you get both halves. On Shopify and most site builders you
+get people but not agent reads, because those never reach anything you control. [AGENTS.md](AGENTS.md) has the table. A partial report is still
+useful, as long as it says "not measured" instead of zero.
+
 Whether you need consent for that depends on where you are, so check rather than take our word.
 
 A complete small version, with storage and the report, is in [`tools/live_counter.mjs`](tools/live_counter.mjs). To port it, run your
