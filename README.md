@@ -56,10 +56,11 @@ They form a ladder: *crawled → indexed → used in answers → sends people*. 
 has reached in the last 30 days. That one column says more than any traffic graph.
 
 ![AI systems by stage: answer fetches, people sent, search index and training counts](images/stats-ladder.jpg)
+*TatSeek's own stats page: the 30 days to 24 December 2026.*
 
 ## Why the split matters: our 30 days
 
-To 24 December 2026, about 9,600 item pages, a site less than four months old:
+To 24 December 2026, about 9,600 item pages, a site less than four months old. The counter was paused on 4–7 December, so these are slightly low:
 
 | System | Search indexing | Answer fetches | People sent |
 |---|---|---|---|
@@ -90,8 +91,10 @@ at least once. One crawler opening 5 pages 500 times and 500 pages once give the
 ## Keep people and agents on separate scales
 
 ![Two bar charts side by side: people per day and AI agent requests per day](images/stats-people-vs-agents.jpg)
+*TatSeek's own stats page: visits and agent requests per day, 24 November to 24 December 2026. The gap on 4–7 December is ours: the counter
+was paused during a server incident. The last bar is an unfinished day.*
 
-For us it is roughly 120 people and 28,000 agent requests on a typical day. On a shared axis the people disappear;
+For us it is roughly 220 visits by people and 25,000 agent requests on a typical day. On a shared axis the people disappear;
 in a shared total they are a rounding error.
 
 ## Why it is built this way
